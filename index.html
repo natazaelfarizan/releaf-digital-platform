@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLeaf - Digital Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+  </script>
+  <style>
+    .paper-texture-dark {
+      background-color: #1a1a1a;
+      background-image: radial-gradient(#2a2a2a 1px, transparent 1px);
+      background-size: 6px 6px;
+    }
+  </style>
+</head>
+<body class="bg-green-50 text-gray-800 dark:paper-texture-dark dark:text-gray-100">
+
+<section class="md:hidden min-h-screen px-4 pt-6 pb-20">
+
+  <!-- Header -->
+  <div class="flex justify-between mb-6">
+    <h1 class="text-sm font-semibold">ReLeaf</h1>
+    <button onclick="toggleDark()" class="text-xs border px-2 py-1 rounded">Dark</button>
+  </div>
+
+  <!-- Welcome -->
+  <h2 class="text-xl font-light mb-4">Thank you for planting me! 🌱</h2>
+
+  <!-- Seed Profile -->
+  <div class="border rounded-xl p-4 mb-4 bg-white dark:bg-black/40">
+    <p id="seedType" class="text-lg font-light mb-2"></p>
+    <div class="text-xs space-y-1">
+      <p>1. Soak paper (12h)</p>
+      <p>2. Place under soil</p>
+      <p>3. Water daily ☀️</p>
+    </div>
+  </div>
+
+  <!-- Sensory -->
+  <div class="border rounded-xl p-4 mb-4 bg-white dark:bg-black/40">
+    <p id="oilType" class="text-sm"></p>
+    <p class="text-xs opacity-70">Supports relaxation & mindful planting</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="border rounded-xl p-4 mb-4 bg-white dark:bg-black/40">
+    <input type="file" class="text-xs mb-2 w-full" />
+    <button id="uploadBtn" class="w-full bg-green-600 text-white text-sm py-2 rounded">Log & Earn Points</button>
+  </div>
+
+  <!-- Tier System -->
+  <div class="border rounded-xl p-4 mb-4 bg-white dark:bg-black/40">
+    <h3 class="text-sm font-semibold mb-2">Your Tier</h3>
+    <p id="tier" class="text-lg font-light">Bronze 🌱</p>
+  </div>
+
+  <!-- CO2 Impact -->
+  <div class="border rounded-xl p-4 mb-4 bg-white dark:bg-black/40">
+    <h3 class="text-sm font-semibold mb-2">CO₂ Impact</h3>
+    <p id="co2" class="text-sm">0 kg CO₂ offset</p>
+  </div>
+
+  <!-- Global Counter -->
+  <div class="border rounded-xl p-4 mb-4 bg-white dark:bg-black/40 text-center">
+    <p id="counter" class="text-2xl">0</p>
+    <p class="text-xs">Seeds planted 🌍</p>
+  </div>
+
+  <!-- Map -->
+  <div class="border rounded-xl p-2 bg-white dark:bg-black/40">
+    <div id="map" class="h-40 rounded"></div>
+  </div>
+
+</section>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// Seed & oil mock
+const seeds = ["🌿 Basil","🍅 Tomato","🌻 Sunflower"];
+const oils = ["Lavender","Mint"];
+document.getElementById('seedType').innerText = seeds[Math.floor(Math.random()*3)];
+document.getElementById('oilType').innerText = oils[Math.floor(Math.random()*2)];
+
+let userPoints = 0;
+
+// Tier logic
+function updateTier() {
+  let tier = "Bronze 🌱";
+  if(userPoints >= 50) tier = "Silver 🌿";
+  if(userPoints >= 100) tier = "Green Hero 🌳";
+  document.getElementById('tier').innerText = tier;
+}
+
+// CO2 calculation (1 point = 0.1kg CO2)
+function updateCO2(){
+  const co2 = (userPoints * 0.1).toFixed(1);
+  document.getElementById('co2').innerText = co2 + " kg CO₂ offset";
+}
+
+// Upload
+uploadBtn.onclick = async () => {
+  userPoints += 10;
+  updateTier();
+  updateCO2();
+
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const {latitude, longitude} = pos.coords;
+
+    await db.collection("plants").add({
+      points:10,
+      lat: latitude,
+      lng: longitude,
+      time: new Date()
+    });
+  });
+};
+
+// Counter + Map
+const map = L.map('map').setView([-6.2,106.8],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+let markers = [];
+
+db.collection("plants").onSnapshot(snapshot => {
+  document.getElementById('counter').innerText = snapshot.size;
+
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+
+  snapshot.forEach(doc => {
+    const d = doc.data();
+    if(d.lat){
+      const marker = L.marker([d.lat,d.lng]).addTo(map);
+      markers.push(marker);
+    }
+  });
+});
+
+function toggleDark(){ document.documentElement.classList.toggle('dark'); }
+</script>
+
+</body>
+</html>
